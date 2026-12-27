@@ -1,0 +1,29 @@
+{{SKQS header
+|title=論語集解義疏
+|section=卷六
+|prev=卷五
+|prev_link=卷05
+|next=卷七
+|next_link=卷07
+|type=經
+}}
+{{transclude pages
+|文淵閣四庫全書_0195冊.djvu
+|440
+|459
+|fromsection=葉1740a
+|tosection=葉1816b
+|bysection=yes
+|sectionbreak=yes
+|sectionlabel=yes
+}}
+{{SKQS footer
+|title=論語集解義疏
+|section=卷六
+|prev=卷五
+|prev_link=卷05
+|next=卷七
+|next_link=卷07
+|type=經
+}}
+{{PD-old}}

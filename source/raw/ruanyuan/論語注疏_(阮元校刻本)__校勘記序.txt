@@ -1,0 +1,9 @@
+{{header
+| title    = [[../]]
+| section  = 論語注疏校勘記序
+| previous = [[../卷二十|卷二十]]
+| next     = [[../卷一校勘記|卷一校勘記]]
+| notes    = 
+}}
+
+<pages index="CNTS-00047976696 29 宋本十三經注疏 - 附校勘記.pdf" from=115 to=115 fromsection="校勘記序" tosection="校勘記序" />

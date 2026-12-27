@@ -1,0 +1,6 @@
+{{header2
+| previous =[[../堯曰第二十|堯曰第二十]]
+| next =
+}}<onlyinclude>
+<div id="論語" style="background: #d9e3f1">'''二十二之一'''</div>
+子知道之易也，易易-{云}-者，三日。子曰：「此道之美也，莫之御也。」

@@ -1,0 +1,9 @@
+{{header
+| title    = [[../]]
+| section  = 卷十
+| previous = [[../卷九|卷九]]
+| next     = [[../卷十一|卷十一]]
+| notes    = 
+}}
+
+<pages index="CNTS-00047976696 29 宋本十三經注疏 - 附校勘記.pdf" from=56 to=62 fromsection="卷十" tosection="卷十" />

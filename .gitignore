@@ -1,0 +1,4 @@
+# 글꼴 원본(40MB)은 올리지 않는다. 받는 곳은 assets/fonts/README.md
+source/fonts/
+__pycache__/
+.venv/

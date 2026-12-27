@@ -1,0 +1,9 @@
+{{header
+| title    = [[../]]
+| section  = 卷六校勘記
+| previous = [[../卷五校勘記|卷五校勘記]]
+| next     = [[../卷七校勘記|卷七校勘記]]
+| notes    = 
+}}
+
+<pages index="CNTS-00047976696 29 宋本十三經注疏 - 附校勘記.pdf" from=138 to=141 fromsection="卷六校勘記" tosection="卷六校勘記" />

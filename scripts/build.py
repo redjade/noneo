@@ -1,0 +1,140 @@
+"""text/*.md 를 검사하고 docs/index.html 한 파일로 묶는다.
+
+사용: uv run --no-project scripts/build.py
+검사: 장 번호 연속, 한자 수 = 독음 수, 주석 번호 짝, 저본(완원본)·통행본과의 글자 차이
+      핵심어 해설편(text/핵심어.md)과 해설에 인용한 문장이 번역문과 같은지
+"""
+import base64, html, pathlib, re, sys
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from concordance import noneo
+sys.stdout.reconfigure(encoding="utf-8")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+HAN = r"\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
+VAR = str.maketrans("為慎眾温説悦甯吿巳汎羣衞敎", "爲愼衆溫說說寧告已泛群衛教")
+han = lambda s: "".join(re.findall(f"[{HAN}]", s))
+norm = lambda s: han(s).translate(VAR)
+
+def parse(path):
+    s = path.read_text("utf-8")
+    head, *parts = re.split(r"^## ", s, flags=re.M)
+    title = re.search(r"^# (\d+)\. (\S+) (\S+)", head)
+    intro = head.split("\n", 1)[1].strip()
+    chs = []
+    for p in parts:
+        num, body = p.split("\n", 1)
+        c = dict(num=num.strip(), notes={}, tr=[], com="", gl=[])
+        for b in filter(None, (x.strip() for x in re.split(r"\n\s*\n", body))):
+            if b.startswith("> "): c["src"] = re.sub(r"^> ?", "", b, flags=re.M).replace("\n", "")
+            elif re.fullmatch(r"\*[^*].*\*", b, re.S): c["rd"] = b[1:-1]
+            elif b.startswith("[^"):
+                for m in re.finditer(r"^\[\^([^\]]+)\]: (.*)$", b, re.M): c["notes"][m[1]] = m[2]
+            elif b.startswith("**글자** "): c["gl"] = [re.match(r"(\S) (\S): (.+)$", g.strip()) for g in b[7:].split(" · ")]
+            elif b.startswith("**해설** "): c["com"] = b[7:].strip()
+            else: c["tr"].append(b)
+        chs.append(c)
+    return dict(n=int(title[1]), ko=title[2], zh=title[3], intro=intro, chs=chs)
+
+def check(books):
+    base = "".join(re.sub(r"<[^>]*>", "", re.sub(r"\{\{\*\|[^{}]*\}\}", "", f.read_text("utf-8")))
+                   for f in sorted((ROOT / "source/raw/ruanyuan_pages").glob("*.txt"))[:112])
+    base = norm("".join(l for l in base.splitlines() if not l.startswith("【疏】")))
+    tong = {}
+    for ref, t in noneo():
+        m = re.match(r"(\D+)(\d+)$", ref); tong[(m[1], int(m[2]))] = norm(t)
+    errs, info = [], []
+    for b in books:
+        for i, c in enumerate(b["chs"], 1):
+            k = c["num"]
+            if k != f"{b['n']}.{i}": errs.append(f"{k}: 번호가 {b['n']}.{i} 여야 함")
+            for f in ("src", "rd"):
+                if f not in c: errs.append(f"{k}: {f} 없음")
+            if not c["tr"]: errs.append(f"{k}: 번역 없음")
+            h, r = han(c["src"]), re.findall("[가-힣]", c["rd"])
+            if len(h) != len(r): errs.append(f"{k}: 한자 {len(h)} ≠ 독음 {len(r)}")
+            pairs = set(zip(h, r))
+            for g in c["gl"]:
+                if not g or (g[1], g[2]) not in pairs: errs.append(f"{k}: 글자 풀이가 원문·독음과 다름 {g and g[0]}")
+            if not c["gl"]: errs.append(f"{k}: 글자 풀이 없음")
+            if not 100 <= len(c["com"]) <= 260: info.append(f"{k}: 해설 {len(c['com'])}자 (기준 100~260)")
+            used = re.findall(r"\[\^([^\]]+)\]", " ".join(c["tr"]))
+            if sorted(used) != sorted(c["notes"]): errs.append(f"{k}: 주석 짝 {used} / {list(c['notes'])}")
+            if norm(c["src"]) not in base: info.append(f"{k}: 완원본 녹취와 다름(또는 쪽 경계)")
+            t = tong.get((b["zh"], i), "")
+            if norm(c["src"]) != t: info.append(f"{k}: 통행본과 다름\n     우리 {norm(c['src'])}\n     통행 {t}")
+        total = sum(1 for z, _ in tong if z == b["zh"])
+        if total != len(b["chs"]): errs.append(f"{b['zh']}: {len(b['chs'])}장 / 통행본 {total}장")
+    return errs, info
+
+def inline(s, notes=None):
+    s = html.escape(s, quote=False)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+    if notes:
+        ids = list(notes)
+        s = re.sub(r"\[\^([^\]]+)\]", lambda m: f'<button class="fn" aria-expanded="false" aria-controls="n{m[1]}" aria-label="주석 {ids.index(m[1])+1}">{ids.index(m[1])+1}</button>', s)
+    return s
+
+def ruby(src, rd):
+    it = iter(re.findall("[가-힣]", rd))
+    return re.sub(f"[{HAN}]", lambda m: f"<ruby>{m[0]}<rt>{next(it)}</rt></ruby>", html.escape(src))
+
+def plain(s):
+    """인용 대조용: 주석 번호, 괄호 한자, 문장부호를 뺀 글자만."""
+    return re.sub(r"[^가-힣]", "", re.sub(r"\[\^[^\]]+\]|\([^)]*\)", "", s))
+
+def keywords(books):
+    """text/핵심어.md → (소개, [(제목, 한자, 한 줄 뜻, 횟수, 문단들)], 오류)"""
+    chs = {c["num"]: c for b in books for c in b["chs"]}
+    head, *parts = re.split(r"^## ", (ROOT / "text/핵심어.md").read_text("utf-8"), flags=re.M)
+    errs, out = [], []
+    for p in parts:
+        title, body = p.split("\n", 1)
+        ko, zh = title.rsplit(" ", 1)
+        blocks = [x.strip() for x in re.split(r"\n\s*\n", body) if x.strip()]
+        words = next(b for b in blocks if b.startswith("세기: "))[4:].split()
+        count = " · ".join(f"{w} {sum(c['src'].count(w) for c in chs.values())}번({sum(w in c['src'] for c in chs.values())}장)" for w in words)
+        for n in re.findall(r"\((\d+\.\d+)\)", body):
+            if n not in chs: errs.append(f"핵심어 {ko}: {n} 장이 없음")
+        for q in re.finditer(r'((?:"[^"]+"\s*)+)\((\d+\.\d+)\)', body):
+            for t in re.findall(r'"([^"]+)"', q[1]):
+                if q[2] in chs and plain(t) not in plain(" ".join(chs[q[2]]["tr"])):
+                    errs.append(f"핵심어 {ko}: 인용이 {q[2]} 번역과 다름: {t}")
+        out.append((ko, zh, blocks[0][2:], count, [b for b in blocks[1:] if not b.startswith("세기: ")]))
+    return head.split("\n", 1)[1].strip(), out, errs
+
+def render(books, kw):
+    nav, out = [], []
+    for b in books:
+        nav.append(f'<details><summary>{b["n"]}. {b["ko"]} <span lang="zh-Hant">{b["zh"]}</span></summary><div class="nums">' +
+                   "".join(f'<a href="#c{c["num"]}">{c["num"].split(".")[1]}</a>' for c in b["chs"]) + "</div></details>")
+        out.append(f'<section><h2>{b["ko"]} <span lang="zh-Hant">{b["zh"]}</span></h2><p class="intro">{inline(b["intro"])}</p>')
+        for c in b["chs"]:
+            notes = "".join(f'<li id="n{k}" value="{i}">{inline(v)}</li>' for i, (k, v) in enumerate(c["notes"].items(), 1))
+            out.append(f'<article id="c{c["num"]}"><h3><a href="#c{c["num"]}">{c["num"]}</a></h3>'
+                f'<p class="src" lang="zh-Hant">{ruby(c["src"], c["rd"])}</p><p class="rd">{html.escape(c["rd"])}</p>'
+                + f'<p class="gl">{" ".join(f"<span><b lang=zh-Hant>{g[1]}</b> {g[2]} · {html.escape(g[3])}</span>" for g in c["gl"])}</p>'
+                + "".join(f'<p class="tr">{inline(t, c["notes"])}</p>' for t in c["tr"])
+                + (f'<ol class="notes">{notes}</ol>' if notes else "")
+                + (f'<div class="com"><b class="lab">해설</b> {inline(c["com"])}</div>' if c["com"] else "") + "</article>")
+        out.append("</section>")
+    link = lambda x: re.sub(r"\((\d+\.\d+)\)", r'<a class="ref" href="#c\1">\1</a>', inline(x))
+    nav.append('<details open><summary>핵심어 해설</summary><div class="nums kw">' +
+               "".join(f'<a href="#k{i}">{k[0]}</a>' for i, k in enumerate(kw[1], 1)) + "</div></details>")
+    out.append(f'<section class="keys"><h2 id="keys">핵심어 해설</h2><p class="intro">{inline(kw[0])}</p>')
+    for i, (ko, zh, gist, count, ps) in enumerate(kw[1], 1):
+        out.append(f'<article id="k{i}"><h2 class="kt"><a href="#k{i}">{ko}</a> <span class="kz" lang="zh-Hant">{zh}</span></h2>'
+                   f'<p class="gist">{inline(gist)}</p><p class="cnt">{count}</p>' + "".join(f"<p>{link(p)}</p>" for p in ps) + "</article>")
+    out.append("</section>")
+    t = (ROOT / "scripts/template.html").read_text("utf-8")
+    fonts = "".join(f"@font-face{{font-family:noneo-{p.stem};src:url(data:font/woff2;base64,{base64.b64encode(p.read_bytes()).decode()}) format('woff2')}}"
+                    for p in sorted((ROOT / "assets/fonts").glob("*.woff2")))
+    return t.replace("/*FONTS*/", fonts).replace("<!--NAV-->", "".join(nav)).replace("<!--BODY-->", "\n".join(out))
+
+if __name__ == "__main__":
+    books = [parse(p) for p in sorted((ROOT / "text").glob("[0-9]*.md"))]
+    errs, info = check(books)
+    *kw, kerrs = keywords(books); errs += kerrs
+    print("\n".join(["[대조]"] + info + ["[오류]"] + (errs or ["없음"])))
+    if errs: sys.exit(1)
+    (ROOT / "docs").mkdir(exist_ok=True)
+    p = ROOT / "docs/index.html"; p.write_text(render(books, kw), "utf-8", newline="\n")
+    print(f"{p} · {sum(len(b['chs']) for b in books)}장 · {p.stat().st_size//1024}KB")

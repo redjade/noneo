@@ -1,0 +1,29 @@
+{{SKQS header
+|title=論語集解義疏
+|section=叙
+|prev=序
+|prev_link=序
+|next=卷一
+|next_link=卷01
+|type=經
+}}
+{{transclude pages
+|文淵閣四庫全書_0195冊.djvu
+|343
+|344
+|fromsection=葉1352a
+|tosection=葉1356b
+|bysection=yes
+|sectionbreak=yes
+|sectionlabel=yes
+}}
+{{SKQS footer
+|title=論語集解義疏
+|section=叙
+|prev=序
+|prev_link=序
+|next=卷一
+|next_link=卷01
+|type=經
+}}
+{{PD-old}}

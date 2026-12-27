@@ -1,0 +1,29 @@
+{{SKQS header
+|title=論語集解義疏
+|section=卷九
+|prev=卷八
+|prev_link=卷08
+|next=卷十
+|next_link=卷10
+|type=經
+}}
+{{transclude pages
+|文淵閣四庫全書_0195冊.djvu
+|501
+|518
+|fromsection=葉1985a
+|tosection=葉2052b
+|bysection=yes
+|sectionbreak=yes
+|sectionlabel=yes
+}}
+{{SKQS footer
+|title=論語集解義疏
+|section=卷九
+|prev=卷八
+|prev_link=卷08
+|next=卷十
+|next_link=卷10
+|type=經
+}}
+{{PD-old}}

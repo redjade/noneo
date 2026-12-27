@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko" data-han="haeseo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>논어</title>
+<meta name="description" content="『논어』 20편 501장 — 한자 원문, 독음, 우리말 번역과 해설">
+<style>
+/*FONTS*/
+:root{--bg:#fbfaf7;--fg:#24221e;--dim:#6d675d;--line:#dfdad0;--acc:#8a3b24;--soft:#f2eee5;--fs:18px;--han:"Noto Serif TC","Noto Serif CJK KR","Source Han Serif K","Noto Serif KR","Batang",serif;color-scheme:light}
+:root[data-theme=dark]{--bg:#181715;--fg:#e6e1d7;--dim:#a39c8f;--line:#38352f;--acc:#e0957c;--soft:#22201d;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#181715;--fg:#e6e1d7;--dim:#a39c8f;--line:#38352f;--acc:#e0957c;--soft:#22201d;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-padding-top:4.5rem;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-size:var(--fs);line-height:1.8;font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;word-break:keep-all;overflow-wrap:anywhere}
+button,summary,.bar,nav,h3,.lab,.rd{font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px}
+.bar>div{max-width:44rem;margin:auto;padding:.45rem 1rem;display:flex;gap:.35rem;overflow-x:auto}
+.bar button{flex:none;min-height:36px;padding:0 .7rem;border:1px solid var(--line);border-radius:6px;background:none;color:var(--dim);font-size:14px;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--soft);color:var(--fg);border-color:var(--dim)}
+main{max-width:44rem;margin:auto;padding:1.5rem 1rem 6rem}
+h1{font-size:1.7em;margin:.5rem 0 1rem}h2{font-size:1.4em;margin:3rem 0 .5rem}
+h2 span,summary span{color:var(--dim);font-weight:normal}
+.intro{color:var(--dim)}
+nav{font-size:15px;border:1px solid var(--line);border-radius:8px;padding:.5rem 1rem}
+summary{cursor:pointer;padding:.3rem 0}
+.nums{display:flex;flex-wrap:wrap;gap:.3rem;padding:.3rem 0 .5rem}
+.nums a{min-width:40px;line-height:38px;text-align:center;border-radius:6px;background:var(--soft);color:var(--fg);text-decoration:none}
+article{border-top:1px solid var(--line);padding:1.3rem 0 1.6rem}
+h3{font-size:14px;margin:0 0 .5rem}h3 a{color:var(--acc);text-decoration:none}
+p{margin:.5rem 0}
+.src{font-family:var(--han);font-size:1.22em;line-height:1.85;word-break:normal}
+rt{font-size:.48em;color:var(--dim);font-family:"Pretendard","Malgun Gothic",sans-serif;user-select:none}
+.rd{color:var(--dim);font-size:.84em;line-height:1.7}
+.gl{display:flex;flex-wrap:wrap;gap:.1rem .9rem;color:var(--dim);font-size:.8em;line-height:1.7;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.gl b{color:var(--fg);font-family:var(--han);font-weight:normal;font-size:1.3em}
+:root[data-han=haeseo]{--han:noneo-haeseo,"Noto Serif KR","Batang",serif}
+:root[data-han=yeseo]{--han:noneo-yeseo,noneo-haeseo,"Noto Serif KR","Batang",serif}
+:root[data-han=haeseo] .src,:root[data-han=yeseo] .src{font-size:1.4em}
+:root[data-han=haeseo] rt,:root[data-han=yeseo] rt{font-size:.42em}
+.nums.kw a{padding:0 .7rem}
+.keys article{padding-bottom:2.4rem}.keys article p{margin:.9rem 0}
+.keys b{color:var(--acc)}
+.kt{margin:.6rem 0 0;font-size:1.35em}.kt a{color:inherit;text-decoration:none}.kz{font-family:var(--han);font-size:1.25em}
+.keys article .gist{margin:.2rem 0 0;font-size:1.05em}.keys article .cnt{margin:.1rem 0 1.2rem;color:var(--dim);font-size:.8em}
+.ref{color:var(--acc);font-size:.78em;margin-left:.2em;text-decoration:none;font-family:"Pretendard","Malgun Gothic",sans-serif;white-space:nowrap}
+.top{position:fixed;right:1rem;bottom:1rem;width:44px;line-height:44px;text-align:center;border-radius:50%;background:var(--soft);border:1px solid var(--line);color:var(--fg);text-decoration:none;font-family:sans-serif}
+.tr{margin-top:.8rem}
+.fn{font-size:.66em;min-width:1.9em;height:1.9em;margin:0 .15em;padding:0 .3em;vertical-align:.35em;line-height:1;border:0;border-radius:1em;background:var(--soft);color:var(--acc);cursor:pointer}
+.fn[aria-expanded=true]{background:var(--acc);color:var(--bg)}
+.notes{margin:.8rem 0;padding:.6rem 1rem .6rem 2.2rem;background:var(--soft);border-radius:8px;font-size:.86em;line-height:1.7}
+.notes li{display:none}.notes li.on{display:list-item}.notes:not(:has(.on)){display:none}
+.com{margin-top:.9rem;font-size:.9em;color:var(--dim);line-height:1.75}
+.lab{color:var(--acc);font-size:.85em;margin-right:.3em}
+body:not(.s-src) .src,body:not(.s-rd) .rd,body:not(.s-tr) .tr,body:not(.s-gl) .gl,body:not(.s-com) .com{display:none}
+body:not(.s-tr) .notes{display:none}
+body:not(.s-ruby) rt{display:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+footer{max-width:44rem;margin:auto;padding:1.5rem 1rem 5rem;border-top:1px solid var(--line);color:var(--dim);font-size:.75em;line-height:1.7}footer a{color:inherit}
+@media print{.bar,nav,.top{display:none}.notes li{display:list-item}.notes{display:block!important}article{break-inside:avoid}}
+</style>
+</head>
+<body class="s-src s-ruby s-gl s-tr s-com">
+<div class="bar"><div role="toolbar" aria-label="보기 설정">
+<button data-a="han">서체: 해서</button><button data-t="s-src">원문</button><button data-t="s-ruby">독음</button><button data-t="s-rd">독음 따로</button><button data-t="s-gl">글자</button><button data-t="s-tr">번역</button><button data-t="s-com">해설</button><button data-a="notes">주석 모두</button><button data-a="minus" aria-label="글자 작게">가−</button><button data-a="plus" aria-label="글자 크게">가+</button><button data-a="theme">밝기</button>
+</div></div>
+<main>
+<h1>논어 <span lang="zh-Hant">論語</span></h1>
+<nav id="toc" aria-label="차례"><!--NAV--></nav>
+<!--BODY-->
+</main>
+<footer>번역과 해설은 AI(Claude)로 쓴 초고이며, 해설의 역사 이야기는 출전을 하나하나 확인하지 않았다.<br>
+글: <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a> · 원문 입력과 표점: <a href="https://zh.wikisource.org/">중문 위키문헌</a> · 해서체: 數位發展部 <a href="https://www.cns11643.gov.tw">CNS11643 全字庫</a> · 예서체: 青柳衡山·SIMO <a href="https://github.com/redjade/noneo/tree/main/assets/fonts">青柳隷書しも</a><br>
+<a href="https://github.com/redjade/noneo">원고와 라이선스 전체 보기</a></footer>
+<a class="top" href="#toc" aria-label="차례로">↑</a>
+<script>
+(()=>{const B=document.body,R=document.documentElement,$=s=>[...document.querySelectorAll(s)];
+let st={};try{st=JSON.parse(localStorage.noneo||"{}")}catch{}
+const save=()=>{try{localStorage.noneo=JSON.stringify(st)}catch{}};
+if(st.cls)B.className=st.cls;if(st.theme)R.dataset.theme=st.theme;
+const H={haeseo:"해서",yeseo:"예서",myeongjo:"명조"},K=Object.keys(H),hb=$("[data-a=han]")[0];
+const han=()=>{R.dataset.han=H[st.han]?st.han:"haeseo";hb.textContent="서체: "+H[R.dataset.han]};han();
+const size=()=>R.style.setProperty("--fs",(st.fs||18)+"px");size();
+const sync=()=>$("[data-t]").forEach(b=>b.setAttribute("aria-pressed",B.classList.contains(b.dataset.t)));sync();
+const show=(b,on)=>{b.setAttribute("aria-expanded",on);document.getElementById(b.getAttribute("aria-controls")).classList.toggle("on",on)};
+const all=$('[data-a=notes]')[0];all.setAttribute("aria-pressed",false);
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.t){const c=b.dataset.t;B.classList.toggle(c);
+  if(c=="s-ruby"&&B.classList.contains(c))B.classList.remove("s-rd");
+  if(c=="s-rd"&&B.classList.contains(c))B.classList.remove("s-ruby");
+  st.cls=B.className;sync();save()}
+ else if(b.classList.contains("fn"))show(b,b.getAttribute("aria-expanded")!="true");
+ else if(b.dataset.a=="notes"){const on=b.getAttribute("aria-pressed")!="true";b.setAttribute("aria-pressed",on);$(".fn").forEach(f=>show(f,on))}
+ else if(b==hb){st.han=K[(K.indexOf(R.dataset.han)+1)%3];han();save()}
+ else if(b.dataset.a=="theme"){const d=R.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");st.theme=R.dataset.theme=d=="dark"?"light":"dark";save()}
+ else{st.fs=Math.min(26,Math.max(14,(st.fs||18)+(b.dataset.a=="plus"?1:-1)));size();save()}
+});})();
+</script>
+</body>
+</html>
