@@ -8,7 +8,7 @@
 >
 > **알아 둘 점**: 번역과 해설은 AI(Claude)로 썼다. 원문 글자와 독음, 인용문은 프로그램으로 대조했지만, 해설의 역사 이야기와 후대 학자의 풀이는 출전을 하나하나 확인하지 않았다. 인용하기 전에 확인이 필요하다.
 
-- **내려받아 읽기**: `docs/index.html` 한 파일만 있으면 인터넷 없이도 열린다.
+- **내려받아 읽기**: `docs/index.html` 한 파일만 있으면 인터넷 없이도 열린다. 교육부 예서체까지 쓰려면 `docs/` 폴더를 통째로 받는다.
 - **한자 서체**: 해서, 예서, 명조를 화면에서 바꾼다.
 - **번역문**: `text/` (Markdown. 웹은 여기서 만들어진다). 핵심어 해설편은 `text/핵심어.md`
 - **고칠 때**: 1편과 핵심어는 `text/`를 바로 고친다. 2~20편은 `draft/NN.txt`를 고치고 `compose.py`를 돌린다(`text/`를 직접 고치면 다음에 덮어써진다). 그다음 `build.py`를 돌리고 push하면 사이트에 반영된다.
@@ -19,6 +19,7 @@
 ```
 uv run --no-project scripts/compose.py 9              # draft/09.txt + 원문 + 독음 → text/09_子罕.md
 uv run --no-project scripts/build.py                  # 검사 후 웹 파일 생성
+uv run --no-project --with fonttools --with brotli scripts/check_fonts.py  # 서체마다 빈칸으로 보이는 글자가 없는지 검사
 uv run --no-project scripts/collate.py                # 원문을 완원본·주희 집주와 구절 단위로 대조
 uv run --no-project scripts/concordance.py 時 朋友     # 논어·좌전·시경 용례 검색
 ```
@@ -45,7 +46,7 @@ uv run --no-project scripts/concordance.py 時 朋友     # 논어·좌전·시�
 |---|---|
 | 번역, 해설, 원문 자료 (`text/`, `draft/`, `source/raw/`, `번역원칙.md`, `docs/index.html`의 글) | [CC BY-SA 4.0](./LICENSE). 출처를 밝히면 상업적 이용과 수정이 가능하고, 고쳐서 나눌 때는 같은 조건으로 나눈다 |
 | 프로그램 (`scripts/`) | [MIT](./LICENSE-CODE) |
-| 한자 글꼴 (`assets/fonts/`와 `docs/index.html`에 내장된 글꼴) | 위 두 라이선스에 들어가지 않는다. 글꼴마다 조건이 다르다: [assets/fonts/README.md](./assets/fonts/README.md) |
+| 한자 글꼴 (`assets/fonts/`, `docs/fonts/`, `docs/index.html`에 내장된 글꼴) | 위 두 라이선스에 들어가지 않는다. 글꼴마다 조건이 다르다: [assets/fonts/README.md](./assets/fonts/README.md) |
 | 한자 음 표 (`source/readings.json`) | WTFPL, © Sumin Byeon |
 
 『논어』 원저작은 저작권이 끝났다. 원문의 입력과 표점은 [중문 위키문헌](https://zh.wikisource.org/) 기여자들의 것으로 CC BY-SA 4.0을 따르며, 이 책에서 글자와 문장부호 일부를 고쳤다(`scripts/compose.py`의 `FIX`).

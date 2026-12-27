@@ -2,3 +2,4 @@
 *.woff2 binary
 *.pdf binary
 assets/fonts/aoyagi/* -text
+docs/fonts/*.ttf binary
