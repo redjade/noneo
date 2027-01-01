@@ -1,7 +1,8 @@
 """text/*.md 를 검사하고 docs/index.html 한 파일로 묶는다.
 
-사용: uv run --no-project scripts/build.py
-검사: 장 번호 연속, 한자 수 = 독음 수, 주석 번호 짝, 저본(완원본)·통행본과의 글자 차이
+사용: uv run --no-project scripts/build.py [--hanja]
+검사: 장 번호 연속, 한자 수 = 독음 수, 주석 번호 짝, 저본(완원본)·통행본과의 글자 차이,
+      괄호 한자 병기 규칙(안 A: --hanja 로 상세 목록 출력),
       핵심어 해설편(text/핵심어.md)과 해설에 인용한 문장이 번역문과 같은지
 """
 import base64, html, pathlib, re, sys
@@ -33,6 +34,44 @@ def parse(path):
             else: c["tr"].append(b)
         chs.append(c)
     return dict(n=int(title[1]), ko=title[2], zh=title[3], intro=intro, chs=chs)
+
+HANJA_1SYL = {
+    "인": ("仁", r"(?<![가-힣])인(?=\(仁\)|[은는이가을를의에와과도만야]|하[다고며면지니었였]|한|할|함|해|했|하다|하고|하며|하면|하지|하니|이다|이라|이지|이[고며면니])"),
+    "예": ("禮", r"(?<![가-힣])예(?=\(禮\)|[는가을를의에로와과도만]|다\b|이다|이라|이지|이[고며면니])"),
+    "도": ("道", r"(?<![가-힣])도(?=\(道\)|[는가을를의에로와과만]|다\b|이다|이라|이지|이[고며면니])"),
+    "덕": ("德", r"(?<![가-힣])덕(?=\(德\)|[은는이가을를의에와과도만]|으로|이다|이라|이지|이[고며면니])"),
+    "명": ("命", r"(?<![가-힣])명(?=\(命\)|[은는이가을를의에와과만]|으로|이다|이라|이지|이[고며면니])"),
+    "충": ("忠", r"(?<![가-힣])충(?=\(忠\)|[은는이가을를의에와과만]|으로|이다|이라|이지|이[고며면니])"),
+    "서": ("恕", r"(?<![가-힣])서(?=\(恕\)|['\"”’]|은|는|가|를|의|에|와|로|이다|이라)"),
+}
+ALLOWED_PAREN = {f"{ko}({zh})" for ko, (zh, _) in HANJA_1SYL.items()}
+
+def check_hanja(books):
+    """안 A: 번역문 본문에서 1음절 개념어 7종만 장별 첫 등장 1회 괄호 한자 병기."""
+    notes = []
+    for b in books:
+        for c in b["chs"]:
+            k, tr = c["num"], "\n".join(c["tr"])
+            for m in re.finditer(r"[가-힣]+\([\u3400-\u9fff]+\)", tr):
+                if m[0] not in ALLOWED_PAREN:
+                    notes.append(f"{k}: 규칙 외 괄호 한자 {m[0]}")
+            for ko, (zh, pat) in HANJA_1SYL.items():
+                if zh not in c["src"]:
+                    continue
+                tag = f"{ko}({zh})"
+                cnt = tr.count(tag)
+                if cnt > 1:
+                    notes.append(f"{k}: {tag} 중복 병기 ({cnt}회)")
+                ms = list(re.finditer(pat, tr))
+                if not ms:
+                    continue
+                first = ms[0]
+                has_tag_first = tr[first.start():].startswith(tag)
+                if cnt == 0:
+                    notes.append(f"{k}: {tag} 첫 등장 누락 의심")
+                elif not has_tag_first:
+                    notes.append(f"{k}: {tag} 첫 등장이 아닌 자리에 병기됨")
+    return notes
 
 def check(books):
     base = "".join(re.sub(r"<[^>]*>", "", re.sub(r"\{\{\*\|[^{}]*\}\}", "", f.read_text("utf-8")))
@@ -130,10 +169,18 @@ def render(books, kw):
     return t.replace("/*FONTS*/", fonts).replace("<!--NAV-->", "".join(nav)).replace("<!--BODY-->", "\n".join(out))
 
 if __name__ == "__main__":
+    show_hanja = "--hanja" in sys.argv[1:]
     books = [parse(p) for p in sorted((ROOT / "text").glob("[0-9]*.md"))]
     errs, info = check(books)
+    hanja_notes = check_hanja(books)
     *kw, kerrs = keywords(books); errs += kerrs
-    print("\n".join(["[대조]"] + info + ["[오류]"] + (errs or ["없음"])))
+    out = ["[대조]"] + info
+    if show_hanja:
+        out += [f"[괄호한자 ({len(hanja_notes)}건)]"] + (hanja_notes or ["없음"])
+    else:
+        out += [f"[괄호한자] {len(hanja_notes)}건 (상세: --hanja)"]
+    out += ["[오류]"] + (errs or ["없음"])
+    print("\n".join(out))
     if errs: sys.exit(1)
     (ROOT / "docs").mkdir(exist_ok=True)
     p = ROOT / "docs/index.html"; p.write_text(render(books, kw), "utf-8", newline="\n")
