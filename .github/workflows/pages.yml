@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, v2]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,26 +24,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: main
-          path: site-main
           fetch-depth: 1
-
-      - name: Checkout v2
-        uses: actions/checkout@v4
-        continue-on-error: true
-        with:
-          ref: v2
-          path: site-v2
-          fetch-depth: 1
-
-      - name: Assemble site
-        run: |
-          mkdir -p _site
-          cp -r site-main/docs/. _site/
-          if [ -f site-v2/docs/index.html ]; then
-            mkdir -p _site/v2
-            cp -r site-v2/docs/. _site/v2/
-          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -51,7 +32,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: docs
 
       - name: Deploy to GitHub Pages
         id: deployment
