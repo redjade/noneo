@@ -1,4 +1,4 @@
-"""교감표와 인용 위치를 검산한다. --write로 두 대조표를 갱신한다."""
+"""교감표와 인용 위치를 검산한다. --write로 대조표와 판면 색인을 갱신한다."""
 import argparse
 import csv
 import difflib
@@ -159,9 +159,13 @@ def citations(notes, spans, manuscripts):
         num, src, phrase = row["주석"], row["위치"], row["대조어"]
         k = num.split("-")[0]
         require(num in notes and phrase, num)
-        if src in ("R", "J", "K"):
-            title = TYPES["RJK".index(src)]
+        if re.fullmatch(r"[RJK](?:[0-9]+\.[0-9]+)?", src):
+            k = src[1:] or k
+            src_type = src[0]
+            title = TYPES["RJK".index(src_type)]
             candidates = spans[k][title]
+            if src[1:]:
+                title += " " + k
         elif re.fullmatch(r"[HL]\d+", src):
             folder, work = ("yishu_pages", "황간") if src[0] == "H" else ("shiwen_pages", "석문")
             title = work + " " + src[1:]
@@ -323,6 +327,7 @@ def markers(note, sources, witnesses):
 
 def note_index(rows, notes, spans, manuscripts):
     anchors = citations(notes, spans, manuscripts)
+    require(anchors.keys() == notes.keys(), f"대조 구절 누락 {notes.keys() - anchors.keys()}")
     witnesses = defaultdict(set)
     for row in table("인용"):
         kind = {"H": "황간본|황본", "L": "석문"}.get(row["위치"][0])
@@ -330,8 +335,8 @@ def note_index(rows, notes, spans, manuscripts):
             witnesses[row["주석"]].add(kind)
     out = [
         "# 주석 출전 대조", "",
-        f"주석 {len(notes)}개에 대응하는 문헌 위치를 모았다. 그중 {len(anchors)}개에는 "
-        f"따로 대조한 글자열 {sum(map(len, anchors.values()))}건을 마지막 열에 실었다. "
+        f"주석 {len(notes)}개에 대응하는 문헌 위치를 모았다. 주석마다 한 곳 이상, 모두 "
+        f"{sum(map(len, anchors.values())):,}개 구절을 대조해 마지막 열에 실었다. "
         "주석 번호를 누르면 원고가, 한문을 누르면 그 대목이 있는 자료가 열린다.", "",
         "‘문헌’은 그 장의 참고 범위다. 주소에는 하안의 『논어집해』와 형병의 소가 함께 들어 있다. "
         "여러 장을 한데 풀이한 곳은 범위를 공유한다. 집주는 주희의 설명과 재인용을 함께 담고 있다. "
@@ -339,8 +344,8 @@ def note_index(rows, notes, spans, manuscripts):
         "‘검색 표지’는 주석에서 언급한 인명·서명 일부와 주해가 있는 행을 기계로 찾은 결과다. 같은 표지가 여러 곳에 나오면 첫 위치를 가리킨다. "
         "‘대조 구절’은 따로 골라 원자료에서 확인한 글자다. "
         "황간과 석문의 숫자는 사고전서 위키문헌 판면 번호이며, 여러 행에 걸친 구절은 첫 행을 연결했다. "
-        "녹취와 [영인 대조](영인대조.md)의 범위를 구별했다. "
-        "빈칸은 별도 구절을 등록하지 않았다는 뜻이다. 같은 글자를 찾은 사실만으로 풀이 전체나 재인용한 책의 원판이 검증되지는 않는다.", "",
+        "판면에서 확인한 범위는 [영인 대조](영인대조.md)와 [판면 색인](판면색인.md)에 적었다. "
+        "같은 글자를 찾은 사실만으로 풀이 전체나 재인용한 책의 원판이 검증되지는 않는다.", "",
     ]
     for row in rows:
         k = row["장"]
@@ -365,6 +370,72 @@ def note_index(rows, notes, spans, manuscripts):
     return out
 
 
+def image_url(key):
+    if key.startswith("H"):
+        folder, volume = "a/aa", "0195"
+    else:
+        folder, volume = "0/00", "0182"
+    file = quote(f"文淵閣四庫全書_{volume}冊.djvu")
+    return (f"https://thumb.wikimedia.org/wikipedia/commons/thumb/{folder}/{file}/"
+            f"page{key[1:]}-1280px-{file}.jpg")
+
+
+def plate_index():
+    url = "https://upload.wikimedia.org/wikipedia/commons/3/30/" + quote(
+        "CNTS-00047976696_29_宋本十三經注疏_-_附校勘記.pdf")
+    samples = table("영인")
+    pages = defaultdict(list)
+    for r in samples:
+        page, printed = int(r["영인쪽"]), r["판면"]
+        n, phrase = int(r["녹취쪽"]), r["대조어"]
+        path = PAGES[n]
+        parts = list(map(han, lines(path)))
+        offset = "".join(parts).find(phrase)
+        require(printed and phrase and offset >= 0, f"영인 {page}쪽, 녹취 {n}쪽의 {phrase} 확인")
+        for line, part in enumerate(parts, 1):
+            offset -= len(part)
+            if offset < 0:
+                break
+        label = link(f"{n}쪽 {phrase}", path, line)
+        require((printed, label) not in pages[page], f"영인 {page}쪽 중복")
+        pages[page].append((printed, label))
+    expected = (set(range(9, 116)) - {40, 80}) | set(range(121, 192))
+    require(pages.keys() == expected, "완원본 판면 범위 확인")
+    out = [
+        "# 영인과 녹취 찾아보기", "",
+        "## 완원본 『논어주소』와 교감기", "",
+        f"[영인 대조 기록](영인대조.md)과 함께 볼 수 있도록 PDF {len(pages)}쪽에서 "
+        f"[{len(samples)}개 구절](../source/영인.tsv)을 골라 녹취와 맞췄다. "
+        "9~115쪽에서는 경문과 주석이 있는 105쪽을 훑고, 121~191쪽의 교감기에서는 주로 위쪽의 장 제목을 확인했다. "
+        "40·80쪽은 대조할 본문이 없어 뺐다. 두 열은 위에서부터 한 쌍씩 읽는다.", "",
+        "PDF 쪽과 녹취 파일 번호가 다를 때는 각각의 위치를 적었다. 판면의 글자는 통용 자형으로 옮겼다. "
+        "검사 프로그램은 녹취 열의 구절과 위치를 다시 확인한다. 판면의 모든 획을 대조한 결과는 아니다.", "",
+        "| PDF | 판면에서 읽은 구절 | 녹취 파일과 구절 |", "|---|---|---|",
+    ]
+    for page in sorted(pages):
+        left, right = ("<br>".join(col) for col in zip(*pages[page]))
+        out.append(f"| [{page}][p{page}] | {left} | {right} |")
+    out.append("")
+    out.extend(f"[p{p}]: {url}#page={p}" for p in sorted(pages))
+
+    refs = defaultdict(list)
+    for r in table("인용"):
+        key = r["위치"]
+        if key[0] in "HL":
+            refs[key].append(r["주석"] + " " + r["대조어"])
+    out.extend([
+        "", "## 문연각 사고전서본", "",
+        "H는 황간 『논어집해의소』(제195책), L은 육덕명 『경전석문』(제182책)이다. "
+        f"[주석 대조표](주석대조.md)에서 이 두 책을 직접 연결한 {sum(map(len, refs.values()))}건을 "
+        f"판면 {len(refs)}개에 모았다. 왼쪽은 위키미디어 공용의 영인, 오른쪽은 해당 단을 찾는 데 쓴 녹취 구절이다. "
+        "작은 글씨가 뭉개지거나 행이 갈린 곳도 있다. 판독한 이문은 [영인 대조 기록](영인대조.md)에 따로 적었다.", "",
+        "| 판면 | 주석 번호와 녹취 구절 |", "|---|---|",
+    ])
+    for key in sorted(refs):
+        out.append(f"| [{key}]({image_url(key)}) | {'<br>'.join(refs[key])} |")
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
@@ -386,7 +457,8 @@ def main():
     require(list(chapters) == [r["장"] for r in rows], "장 순서 또는 누락")
     spans = {row["장"]: {t: span(row, t) for t in TYPES} for row in rows}
     reports = {"원문대조": collation(rows, chapters, spans),
-               "주석대조": note_index(rows, notes, spans, manuscripts)}
+               "주석대조": note_index(rows, notes, spans, manuscripts),
+               "판면색인": plate_index()}
     for name, content in reports.items():
         path = ROOT / "검증" / (name + ".md")
         data = "\n".join(content) + "\n"
