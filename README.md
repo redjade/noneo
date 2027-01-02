@@ -11,25 +11,33 @@
 - **내려받아 읽기**: `docs/index.html` 한 파일만 있으면 인터넷 없이도 열린다. 교육부 예서 원본과 웹용 해서도 파일 안에 들어 있다.
 - **한자 서체**: 해서, 예서, 명조를 화면에서 바꾼다.
 - **번역문**: `text/` (Markdown. 웹은 여기서 만들어진다). [인물 안내](./text/인물.md)와 [핵심어 해설편](./text/핵심어.md)도 함께 실린다.
-- **고칠 때**: 1편과 인물 안내, 핵심어는 `text/`를 바로 고친다. 2~20편은 `draft/NN.txt`를 고치고 `compose.py`를 돌린다(`text/`를 직접 고치면 다음에 덮어써진다). 그다음 `build.py`를 돌리고 push하면 사이트에 반영된다.
+- **원고 편집**은 20편 모두 [text/](./text/)의 마크다운에서 한다. 번역과 주석, 글자 풀이, 해설은 해당 장에서 함께 고친다. 인물과 핵심어도 같은 폴더에 있다. 검사와 웹 출판 과정에서 원고를 다시 쓰지 않는다.
 - **번역 방향과 규칙**: [번역원칙.md](./번역원칙.md)
 
 ## 작업 방법
 
 ```
-uv run --no-project scripts/compose.py 9              # draft/09.txt + 원문 + 독음 → text/09_子罕.md
-uv run --no-project scripts/build.py                  # 검사 후 웹 파일 생성
+uv run --no-project scripts/build.py --check          # 원고만 검사
+uv run --no-project scripts/audit.py                  # 교감표, 주석 출전, 영인 대조 기록 검사
+uv run --no-project scripts/build.py                  # 원고 검사 후 docs/index.html 생성
 uv run --no-project --with fonttools --with brotli scripts/check_fonts.py  # 서체마다 빈칸으로 보이는 글자가 없는지 검사
-uv run --no-project scripts/audit.py                  # 501장과 인용 위치, 대조표와 판면 색인을 검사
+uv run --no-project scripts/build.py --read 9.17      # 원문과 자동 독음 미리 보기 (9는 편 전체)
+uv run --no-project scripts/test_manuscript.py        # 원고 검사 코드의 동작 확인
 uv run --no-project scripts/collate.py                # 원문을 완원본·주희 집주와 구절 단위로 대조
 uv run --no-project scripts/concordance.py 時 朋友     # 논어·좌전·시경 용례 검색
 ```
 
-`build.py`는 장 번호, 한자 수와 독음 수, 첫머리 호칭, 주석 짝, 인물 안내의 장 번호, 해설과 핵심어의 장 번호 및 번호 바로 앞 큰따옴표 인용을 검사하고, 저본·통행본과 다른 글자를 알려 준다. 완원본과 다르다는 알림 가운데 상당수는 녹취 오자와 쪽 경계 때문이다. 통행본과 저본의 차이는 `compose.py`의 `FIX`와 장별 처리에서 반영한다.
+편집할 때는 [학이](./text/01_學而.md)의 형식을 따른다. 장 번호, 인용문으로 표시한 원문, 기울임꼴 독음, 글자 풀이, 번역을 빈 줄로 나눈다. 주석은 번역에 쓴 번호와 짝을 맞춰 한 줄에 하나씩 적는다. 해설은 필요할 때만 둔다.
 
-`audit.py`는 [교감표](./source/교감.tsv)의 각 장을 녹취에서 다시 찾는다. 주석과 본문의 경계가 어긋난 행은 [구획표](./source/구획.tsv)에 따로 적었다. 띄어 쓴 경문 조각을 그 순서대로 이어 읽고, `-`인 행은 제외한다. 교감표의 ‘통행’은 비교할 때 섞여 들어온 편집 문구까지 보존한 값이다. 판본을 바꾸거나 인용을 고치면 [판정](./source/판정.tsv), [인용](./source/인용.tsv), [영인](./source/영인.tsv)에서 해당 줄을 확인하고 `uv run --no-project scripts/audit.py --write`로 대조표를 다시 만든다.
+출판 파일을 갱신한 뒤 원고와 함께 `main`에 푸시하면 GitHub Pages가 갱신된다.
 
-독음은 `source/readings.json`([suminb/hanja](https://github.com/suminb/hanja)의 한자 음 표에서 추림, WTFPL)을 바탕으로 `compose.py`에서 문맥에 맞게 바로잡았다.
+- **원문**은 [교감표](./source/교감.tsv)의 ‘채택’과 한자 단위로 대조한다. 구두점은 원고에서 정한다. 경문을 고치면 근거를 검토한 뒤 교감표와 [판정 기록](./source/판정.tsv)도 갱신한다. 완원본·통행본 녹취와의 차이는 참고용으로 표시한다.
+- **독음**은 원고의 한자로부터 다시 계산해 글자마다 대조한다. 다르면 장 번호와 글자 위치, 원고와 자동 독음을 보여 준다. 문맥상 원고가 맞다면 [독음 규칙](./scripts/readings.py)을 검토한다. `CHAR`는 글자별 음, `PHRASE`는 어구별 음, `LOCAL`은 해당 장에만 적용하는 독음이다. 미리 보기의 문장부호와 띄어쓰기는 참고용이다.
+- **원고 검사**에는 장 번호, 글자 풀이와 원문·독음의 일치, 첫머리 호칭, 주석 짝, 인물 안내의 장 번호, 해설·핵심어의 장 번호와 그 앞의 큰따옴표 인용도 포함된다.
+
+`audit.py`는 [교감표](./source/교감.tsv)의 각 장을 녹취에서 다시 찾는다. 주석과 본문의 경계가 어긋난 행은 [구획표](./source/구획.tsv)에 따로 적었다. 띄어 쓴 경문 조각을 그 순서대로 이어 읽고, `-`인 행은 제외한다. 교감표의 ‘통행’은 비교할 때 섞여 들어온 편집 문구까지 보존한 값이다. 원고 편집으로 줄 번호가 달라지거나 판본·인용을 고치면 [판정](./source/판정.tsv), [인용](./source/인용.tsv), [영인](./source/영인.tsv)에서 해당 줄을 확인하고 `uv run --no-project scripts/audit.py --write`로 대조표를 다시 만든다.
+
+독음은 `source/readings.json`([suminb/hanja](https://github.com/suminb/hanja)의 한자 음 표에서 추림, WTFPL)을 바탕으로 문맥에 따라 정했다.
 
 ## 원문 자료 (`source/raw/`)
 
@@ -49,7 +57,7 @@ uv run --no-project scripts/concordance.py 時 朋友     # 논어·좌전·시�
 
 | 대상 | 조건 |
 |---|---|
-| 번역, 해설, 원문 자료 (`text/`, `draft/`, `source/raw/`, `source/*.tsv`, `검증/`, `개정기록.md`, `번역원칙.md`, `docs/index.html`의 글) | [CC BY-SA 4.0](./LICENSE). 출처를 밝히면 상업적 이용과 수정이 가능하고, 고쳐서 나눌 때는 같은 조건으로 나눈다 |
+| 번역, 해설, 원문 자료 (`text/`, `source/raw/`, `source/*.tsv`, `검증/`, `개정기록.md`, `번역원칙.md`, `docs/index.html`의 글) | [CC BY-SA 4.0](./LICENSE). 출처를 밝히면 상업적 이용과 수정이 가능하고, 고쳐서 나눌 때는 같은 조건으로 나눈다 |
 | 프로그램 (`scripts/`) | [MIT](./LICENSE-CODE) |
 | 한자 글꼴 (`assets/fonts/`, `docs/fonts/`, `docs/index.html`에 내장된 글꼴) | 위 두 라이선스에 들어가지 않는다. 글꼴마다 조건이 다르다: [assets/fonts/README.md](./assets/fonts/README.md) |
 | 한자 음 표 (`source/readings.json`) | [WTFPL v2](https://github.com/suminb/hanja/blob/develop/LICENSE.txt), © Sumin Byeon |

@@ -1,16 +1,17 @@
 """text/*.md 를 검사하고 docs/index.html 한 파일로 묶는다.
 
-사용: uv run --no-project scripts/build.py [--hanja]
-검사: 장 번호 연속, 한자 수 = 독음 수, 주석 번호 짝, 저본(완원본)·통행본과의 글자 차이,
+사용: uv run --no-project scripts/build.py [--hanja] [--check | --read 편.장]
+검사: 장 번호 연속, 교감표 채택문, 글자별 독음, 주석 번호 짝, 저본(완원본)·통행본과의 글자 차이,
       괄호 한자 병기 규칙(안 A: --hanja 로 상세 목록 출력),
       해설·핵심어의 장 번호와 번호 바로 앞의 큰따옴표 인용, 인물 안내의 장 번호
 """
+import argparse, csv
 import base64, hashlib, json, html, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from concordance import noneo
+from readings import HAN, preview, reading
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-HAN = r"\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
 VAR = str.maketrans("為慎眾温説悦甯吿巳汎羣衞敎", "爲愼衆溫說說寧告已泛群衛教")
 han = lambda s: "".join(re.findall(f"[{HAN}]", s))
 norm = lambda s: han(s).translate(VAR)
@@ -24,14 +25,32 @@ def parse(path):
     for p in parts:
         num, body = p.split("\n", 1)
         c = dict(num=num.strip(), notes={}, tr=[], com="", gl=[])
+        seen = set()
         for b in filter(None, (x.strip() for x in re.split(r"\n\s*\n", body))):
-            if b.startswith("> "): c["src"] = re.sub(r"^> ?", "", b, flags=re.M).replace("\n", "")
-            elif re.fullmatch(r"\*[^*].*\*", b, re.S): c["rd"] = b[1:-1]
-            elif b.startswith("[^"):
-                for m in re.finditer(r"^\[\^([^\]]+)\]: (.*)$", b, re.M): c["notes"][m[1]] = m[2]
-            elif b.startswith("**글자** "): c["gl"] = [re.match(r"(\S) (\S): (.+)$", g.strip()) for g in b[7:].split(" · ")]
-            elif b.startswith("**해설** "): c["com"] = b[7:].strip()
-            else: c["tr"].append(b)
+            if b.startswith("[^"):
+                for line in b.splitlines():
+                    m = re.fullmatch(r"\[\^([^\]]+)\]: (.+)", line)
+                    if not m or m[1] in c["notes"] or not m[1].startswith(c["num"] + "-"):
+                        raise ValueError(f"{num} 주석 형식 또는 중복 확인: {line}")
+                    c["notes"][m[1]] = m[2]
+                continue
+            if b.startswith("> "):
+                key, value = "src", re.sub(r"^> ?", "", b, flags=re.M).replace("\n", "")
+            elif re.fullmatch(r"\*[^*].*\*", b, re.S):
+                key, value = "rd", b[1:-1]
+            elif b.startswith("**글자** "):
+                key, value = "gl", [re.match(r"(\S) (\S): (.+)$", g.strip()) for g in b[7:].split(" · ")]
+            elif b.startswith("**해설** "):
+                key, value = "com", b[7:].strip()
+            else:
+                c["tr"].append(b)
+                continue
+            if key in seen:
+                raise ValueError(f"{num} 중복 항목: {key}")
+            seen.add(key)
+            c[key] = value
+        if not c.get("src"):
+            raise ValueError(f"{num} 원문 누락")
         chs.append(c)
     return dict(n=int(title[1]), ko=title[2], zh=title[3], intro=intro, chs=chs)
 
@@ -73,6 +92,35 @@ def check_hanja(books):
                     notes.append(f"{k}: {tag} 첫 등장이 아닌 자리에 병기됨")
     return notes
 
+def check_text(c, accepted):
+    """교감표에는 구두점이 없고, 독음의 구두점과 띄어쓰기는 편집자가 정한다."""
+    k, src = c["num"], c["src"]
+    chars = han(src)
+    errors = []
+    if chars != accepted:
+        errors.append(f"{k}: source/교감.tsv 채택문과 다름\n     원고 {chars}\n     채택 {accepted}")
+    if not c.get("rd"):
+        return errors + [f"{k}: 독음 누락"]
+    syllables = re.findall("[가-힣]", c["rd"])
+    if len(chars) != len(syllables):
+        errors.append(f"{k}: 한자 {len(chars)} ≠ 독음 {len(syllables)}")
+    else:
+        try:
+            expected = reading(k, src)
+        except ValueError as exc:
+            return errors + [str(exc)]
+        for n, (ch, actual, want) in enumerate(zip(chars, syllables, expected, strict=True), 1):
+            if actual != want:
+                errors.append(f"{k}: {n}번째 {ch} 독음 확인 (원고 {actual}, 자동 {want})")
+    pairs = set(zip(chars, syllables))
+    for g in c["gl"]:
+        if not g or (g[1], g[2]) not in pairs:
+            errors.append(f"{k}: 글자 풀이가 원문·독음과 다름 {g and g[0]}")
+    if not c["gl"]:
+        errors.append(f"{k}: 글자 풀이 없음")
+    return errors
+
+
 def check(books):
     base = "".join(re.sub(r"<[^>]*>", "", re.sub(r"\{\{\*\|[^{}]*\}\}", "", f.read_text("utf-8")))
                    for f in sorted((ROOT / "source/raw/ruanyuan_pages").glob("*.txt"))[:112])
@@ -81,22 +129,20 @@ def check(books):
     for ref, t in noneo():
         m = re.match(r"(\D+)(\d+)$", ref); tong[(m[1], int(m[2]))] = norm(t)
     errs, info = [], []
+    with (ROOT / "source/교감.tsv").open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    accepted = {r["장"]: r["채택"] for r in rows}
+    if [c["num"] for b in books for c in b["chs"]] != [r["장"] for r in rows]:
+        errs.append("교감표와 장 순서 또는 장 수가 다름")
     for b in books:
         for i, c in enumerate(b["chs"], 1):
             k = c["num"]
             if k != f"{b['n']}.{i}": errs.append(f"{k}: 번호가 {b['n']}.{i} 여야 함")
-            for f in ("src", "rd"):
-                if f not in c: errs.append(f"{k}: {f} 없음")
+            errs.extend(check_text(c, accepted.get(k, "")))
             if not c["tr"]: errs.append(f"{k}: 번역 없음")
             for phrase, title in (("子曰", "선생님께서"), ("孔子曰", "공자께서")):
                 if c["src"].startswith(phrase) and c["tr"] and not c["tr"][0].startswith(title):
                     errs.append(f"{k}: {phrase}의 호칭 확인 필요 ({title})")
-            h, r = han(c["src"]), re.findall("[가-힣]", c["rd"])
-            if len(h) != len(r): errs.append(f"{k}: 한자 {len(h)} ≠ 독음 {len(r)}")
-            pairs = set(zip(h, r))
-            for g in c["gl"]:
-                if not g or (g[1], g[2]) not in pairs: errs.append(f"{k}: 글자 풀이가 원문·독음과 다름 {g and g[0]}")
-            if not c["gl"]: errs.append(f"{k}: 글자 풀이 없음")
             used = re.findall(r"\[\^([^\]]+)\]", " ".join(c["tr"]))
             if sorted(used) != sorted(c["notes"]): errs.append(f"{k}: 주석 짝 {used} / {list(c['notes'])}")
             if norm(c["src"]) not in base: info.append(f"{k}: 완원본 녹취와 다름(또는 쪽 경계)")
@@ -222,8 +268,20 @@ def render(books, kw):
     return t.replace("/*FONTS*/", fonts).replace("<!--NAV-->", "".join(nav)).replace("<!--BODY-->", "\n".join(out))
 
 if __name__ == "__main__":
-    show_hanja = "--hanja" in sys.argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hanja", action="store_true", help="괄호 한자 검사 결과 상세 출력")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="웹 파일을 쓰지 않고 검사")
+    mode.add_argument("--read", metavar="편[.장]", help="해당 원문과 독음 후보만 출력")
+    args = parser.parse_args()
     books = [parse(p) for p in sorted((ROOT / "text").glob("[0-9]*.md"))]
+    if args.read is not None:
+        selected = [c for b in books for c in b["chs"] if args.read in (str(b["n"]), c["num"])]
+        if not selected:
+            parser.error("편 또는 장 번호를 확인하세요. 예: --read 9 또는 --read 9.17")
+        for c in selected:
+            print(f'## {c["num"]}\n\n> {c["src"]}\n\n*{preview(c["num"], c["src"])}*\n')
+        sys.exit(0)
     errs, info = check(books)
     hanja_notes = check_hanja(books)
     chs = {c["num"]: c for b in books for c in b["chs"]}
@@ -231,13 +289,17 @@ if __name__ == "__main__":
         errs.extend(check_refs(f"해설 {key}", c["com"], chs))
     *kw, kerrs = keywords(books); errs += kerrs
     out = ["[대조]"] + info
-    if show_hanja:
+    if args.hanja:
         out += [f"[괄호한자 ({len(hanja_notes)}건)]"] + (hanja_notes or ["없음"])
     else:
         out += [f"[괄호한자] {len(hanja_notes)}건 (상세: --hanja)"]
     out += ["[오류]"] + (errs or ["없음"])
     print("\n".join(out))
     if errs: sys.exit(1)
+    if args.check:
+        people(chs)
+        print(f"{len(books)}편 {len(chs)}장 원고 검사 완료")
+        sys.exit(0)
     (ROOT / "docs").mkdir(exist_ok=True)
     p = ROOT / "docs/index.html"; p.write_text(render(books, kw), "utf-8", newline="\n")
     print(f"{p} · {sum(len(b['chs']) for b in books)}장 · {p.stat().st_size//1024}KB")
