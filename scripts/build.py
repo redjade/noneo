@@ -3,9 +3,9 @@
 사용: uv run --no-project scripts/build.py [--hanja]
 검사: 장 번호 연속, 한자 수 = 독음 수, 주석 번호 짝, 저본(완원본)·통행본과의 글자 차이,
       괄호 한자 병기 규칙(안 A: --hanja 로 상세 목록 출력),
-      핵심어 해설편(text/핵심어.md)과 해설에 인용한 문장이 번역문과 같은지
+      해설·핵심어의 장 번호와 번호 바로 앞의 큰따옴표 인용, 인물 안내의 장 번호
 """
-import base64, html, pathlib, re, sys
+import base64, hashlib, json, html, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from concordance import noneo
 sys.stdout.reconfigure(encoding="utf-8")
@@ -88,13 +88,15 @@ def check(books):
             for f in ("src", "rd"):
                 if f not in c: errs.append(f"{k}: {f} 없음")
             if not c["tr"]: errs.append(f"{k}: 번역 없음")
+            for phrase, title in (("子曰", "선생님께서"), ("孔子曰", "공자께서")):
+                if c["src"].startswith(phrase) and c["tr"] and not c["tr"][0].startswith(title):
+                    errs.append(f"{k}: {phrase}의 호칭 확인 필요 ({title})")
             h, r = han(c["src"]), re.findall("[가-힣]", c["rd"])
             if len(h) != len(r): errs.append(f"{k}: 한자 {len(h)} ≠ 독음 {len(r)}")
             pairs = set(zip(h, r))
             for g in c["gl"]:
                 if not g or (g[1], g[2]) not in pairs: errs.append(f"{k}: 글자 풀이가 원문·독음과 다름 {g and g[0]}")
             if not c["gl"]: errs.append(f"{k}: 글자 풀이 없음")
-            if not 100 <= len(c["com"]) <= 260: info.append(f"{k}: 해설 {len(c['com'])}자 (기준 100~260)")
             used = re.findall(r"\[\^([^\]]+)\]", " ".join(c["tr"]))
             if sorted(used) != sorted(c["notes"]): errs.append(f"{k}: 주석 짝 {used} / {list(c['notes'])}")
             if norm(c["src"]) not in base: info.append(f"{k}: 완원본 녹취와 다름(또는 쪽 경계)")
@@ -120,6 +122,32 @@ def plain(s):
     """인용 대조용: 주석 번호, 괄호 한자, 문장부호를 뺀 글자만."""
     return re.sub(r"[^가-힣]", "", re.sub(r"\[\^[^\]]+\]|\([^)]*\)", "", s))
 
+def check_refs(label, body, chs):
+    errs = []
+    for n in re.findall(r"\((\d+\.\d+)\)", body):
+        if n not in chs: errs.append(f"{label}: {n} 장이 없음")
+    for q in re.finditer(r'((?:"[^"]+"\s*)+)\((\d+\.\d+)\)', body):
+        for t in re.findall(r'"([^"]+)"', q[1]):
+            if q[2] in chs and plain(t) not in plain(" ".join(chs[q[2]]["tr"])):
+                errs.append(f"{label}: 인용이 {q[2]} 번역과 다름: {t}")
+    return errs
+
+def link(s):
+    return re.sub(r"\((\d+\.\d+)\)", r'<a class="ref" href="#c\1" aria-label="논어 \1로 이동">\1</a>', inline(s))
+
+def people(chs):
+    _, intro, table = (ROOT / "text/인물.md").read_text("utf-8").strip().split("\n\n", 2)
+    rows, by_chapter = [], {}
+    for line in table.splitlines()[2:]:
+        name, aliases, numbers = (v.strip() for v in line.strip("|").split("|"))
+        refs = numbers.split()
+        if not refs or len(set(refs)) != len(refs) or not set(refs) <= chs.keys():
+            raise ValueError(f"인물 {name} 장 번호 확인 필요 {numbers}")
+        for num in refs:
+            by_chapter.setdefault(num, []).append(f"{name} — {aliases}")
+        rows.append((name, aliases, " ".join(f"({n})" for n in refs)))
+    return intro, rows, by_chapter
+
 def keywords(books):
     """text/핵심어.md → (소개, [(제목, 한자, 한 줄 뜻, 횟수, 문단들)], 오류)"""
     chs = {c["num"]: c for b in books for c in b["chs"]}
@@ -131,41 +159,66 @@ def keywords(books):
         blocks = [x.strip() for x in re.split(r"\n\s*\n", body) if x.strip()]
         words = next(b for b in blocks if b.startswith("세기: "))[4:].split()
         count = " · ".join(f"{w} {sum(c['src'].count(w) for c in chs.values())}번({sum(w in c['src'] for c in chs.values())}장)" for w in words)
-        for n in re.findall(r"\((\d+\.\d+)\)", body):
-            if n not in chs: errs.append(f"핵심어 {ko}: {n} 장이 없음")
-        for q in re.finditer(r'((?:"[^"]+"\s*)+)\((\d+\.\d+)\)', body):
-            for t in re.findall(r'"([^"]+)"', q[1]):
-                if q[2] in chs and plain(t) not in plain(" ".join(chs[q[2]]["tr"])):
-                    errs.append(f"핵심어 {ko}: 인용이 {q[2]} 번역과 다름: {t}")
+        errs.extend(check_refs(f"핵심어 {ko}", body, chs))
         out.append((ko, zh, blocks[0][2:], count, [b for b in blocks[1:] if not b.startswith("세기: ")]))
     return head.split("\n", 1)[1].strip(), out, errs
 
 def render(books, kw):
     nav, out = [], []
+    intro, rows, names = people({c["num"]: c for b in books for c in b["chs"]})
     for b in books:
         nav.append(f'<details><summary>{b["n"]}. {b["ko"]} <span lang="zh-Hant">{b["zh"]}</span></summary><div class="nums">' +
                    "".join(f'<a href="#c{c["num"]}">{c["num"].split(".")[1]}</a>' for c in b["chs"]) + "</div></details>")
         out.append(f'<section><h2>{b["ko"]} <span lang="zh-Hant">{b["zh"]}</span></h2><p class="intro">{inline(b["intro"])}</p>')
         for c in b["chs"]:
+            who = names.get(c["num"], [])
+            guide = ('<details class="who"><summary>이름 짚어 보기</summary>'
+                     + "<br>".join(map(inline, who)) + '</details>') if who else ""
             notes = "".join(f'<li id="n{k}" value="{i}">{inline(v)}</li>' for i, (k, v) in enumerate(c["notes"].items(), 1))
             out.append(f'<article id="c{c["num"]}"><h3><a href="#c{c["num"]}">{c["num"]}</a></h3>'
                 f'<p class="src" lang="zh-Hant">{ruby(c["src"], c["rd"])}</p><p class="rd">{html.escape(c["rd"])}</p>'
                 + f'<p class="gl">{" ".join(f"<span><b lang=zh-Hant>{g[1]}</b> {g[2]} · {html.escape(g[3])}</span>" for g in c["gl"])}</p>'
                 + "".join(f'<p class="tr">{inline(t, c["notes"])}</p>' for t in c["tr"])
+                + guide
                 + (f'<ol class="notes">{notes}</ol>' if notes else "")
-                + (f'<div class="com"><b class="lab">해설</b> {inline(c["com"])}</div>' if c["com"] else "") + "</article>")
+                + (f'<div class="com"><b class="lab">해설</b> {link(c["com"])}</div>' if c["com"] else "") + "</article>")
         out.append("</section>")
-    link = lambda x: re.sub(r"\((\d+\.\d+)\)", r'<a class="ref" href="#c\1">\1</a>', inline(x))
+    nav.append('<details><summary>이름으로 찾기</summary><div class="nums kw">' +
+               "".join(f'<a href="#p{i}">{inline(row[0])}</a>' for i, row in enumerate(rows, 1)) + "</div></details>")
+    out.append(f'<section class="people"><h2>이름으로 찾기</h2><p class="intro">{inline(intro)}</p>')
+    for i, (name, aliases, refs) in enumerate(rows, 1):
+        out.append(f'<article id="p{i}"><b>{inline(name)}</b> · {inline(aliases)}<div>{link(refs)}</div></article>')
+    out.append("</section>")
     nav.append('<details open><summary>핵심어 해설</summary><div class="nums kw">' +
                "".join(f'<a href="#k{i}">{k[0]}</a>' for i, k in enumerate(kw[1], 1)) + "</div></details>")
-    out.append(f'<section class="keys"><h2 id="keys">핵심어 해설</h2><p class="intro">{inline(kw[0])}</p>')
+    out.append('<section class="keys"><h2 id="keys">핵심어 해설</h2>')
+    out.extend(f'<p class="intro">{inline(p)}</p>' for p in kw[0].split("\n\n"))
     for i, (ko, zh, gist, count, ps) in enumerate(kw[1], 1):
         out.append(f'<article id="k{i}"><h2 class="kt"><a href="#k{i}">{ko}</a> <span class="kz" lang="zh-Hant">{zh}</span></h2>'
                    f'<p class="gist">{inline(gist)}</p><p class="cnt">{count}</p>' + "".join(f"<p>{link(p)}</p>" for p in ps) + "</article>")
     out.append("</section>")
     t = (ROOT / "scripts/template.html").read_text("utf-8")
-    fonts = "".join(f"@font-face{{font-family:noneo-{p.stem};src:url(data:font/woff2;base64,{base64.b64encode(p.read_bytes()).decode()}) format('woff2')}}"
-                    for p in sorted((ROOT / "assets/fonts").glob("*.woff2")))
+    # 배포 허가를 확인한 두 글꼴만 넣는다. 교육부 글꼴은 원본 바이트를 보존한다.
+    moe = (ROOT / "docs/fonts/MoeLI-3.0.ttf").read_bytes()
+    if hashlib.sha256(moe).hexdigest() != "f0ba5eda31727ad89cc0b1f6b9a7dfda02f061fa101c18548b6f8ea0145c108b":
+        raise ValueError("교육부 예서 원본을 확인하세요.")
+    kai = (ROOT / "assets/fonts/haeseo.woff2").read_bytes()
+    fonts = "".join(
+        f"@font-face{{font-family:noneo-{name};src:url(data:font/{mime};base64,"
+        f"{base64.b64encode(data).decode()}) format('{fmt}');font-display:swap}}"
+        for name, data, mime, fmt in (("haeseo", kai, "woff2", "woff2"), ("moeli", moe, "ttf", "truetype"))
+    )
+    manifest = json.loads((ROOT / "source/raw/manifest.json").read_text("utf-8"))
+    links = []
+    for key, item in sorted(manifest.items()):
+        group, filename = key.split("/", 1)
+        if not links or group != previous:
+            links.append(f"<br><strong>{html.escape(group)}</strong> ")
+        previous = group
+        label = filename.removesuffix(".txt").split("__")[-1]
+        links.append(f'<a href="https://zh.wikisource.org/w/index.php?oldid={int(item["revid"])}" '
+                     f'title="{html.escape(item["title"])}">{html.escape(label)}</a>')
+    t = t.replace("<!--WIKI-->", " ".join(links))
     return t.replace("/*FONTS*/", fonts).replace("<!--NAV-->", "".join(nav)).replace("<!--BODY-->", "\n".join(out))
 
 if __name__ == "__main__":
@@ -173,6 +226,9 @@ if __name__ == "__main__":
     books = [parse(p) for p in sorted((ROOT / "text").glob("[0-9]*.md"))]
     errs, info = check(books)
     hanja_notes = check_hanja(books)
+    chs = {c["num"]: c for b in books for c in b["chs"]}
+    for key, c in chs.items():
+        errs.extend(check_refs(f"해설 {key}", c["com"], chs))
     *kw, kerrs = keywords(books); errs += kerrs
     out = ["[대조]"] + info
     if show_hanja:

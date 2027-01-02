@@ -1,0 +1,8 @@
+<noinclude><pagequality level="1" user="CollationBot" /></noinclude><section begin="葉1496a" />
+謂速數之數也疏{{DL|子游曰至疏矣{{gap|1em}}斯此也禮不貴䙝|故進止有儀臣非時而見君此必致}}<br>
+{{DL|恥辱朋友非時而相往數必致疏遠也一云言數計數|也君臣計數必致危辱朋友計數必致疏絶也{{gap|1em}}註孔}}<br>
+{{DL|安國曰數謂速數之數也|{{gap|1em}}速而又數則是不節也}}<br>
+<section end="葉1496a" />
+<section begin="葉1496b" />
+{{gap|1em}}論語集解義疏卷二<br>
+<section end="葉1496b" /><noinclude></noinclude>

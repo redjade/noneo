@@ -7,7 +7,7 @@
 <meta name="description" content="『논어』 20편 501장 — 한자 원문, 독음, 우리말 번역과 해설">
 <style>
 /*FONTS*/
-@font-face{font-family:noneo-moeli;src:url(fonts/MoeLI-3.0.ttf) format("truetype");font-display:swap}
+footer details{max-width:44rem;margin:1em auto;overflow-wrap:anywhere;text-align:left}footer summary{cursor:pointer;text-align:center}
 :root{--bg:#fbfaf7;--fg:#24221e;--dim:#6d675d;--line:#dfdad0;--acc:#8a3b24;--soft:#f2eee5;--fs:18px;--han:"Noto Serif TC","Noto Serif CJK KR","Source Han Serif K","Noto Serif KR","Batang",serif;color-scheme:light}
 :root[data-theme=dark]{--bg:#181715;--fg:#e6e1d7;--dim:#a39c8f;--line:#38352f;--acc:#e0957c;--soft:#22201d;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#181715;--fg:#e6e1d7;--dim:#a39c8f;--line:#38352f;--acc:#e0957c;--soft:#22201d;color-scheme:dark}}
@@ -36,7 +36,7 @@ rt{font-size:.48em;color:var(--dim);font-family:"Pretendard","Malgun Gothic",san
 .gl{display:flex;flex-wrap:wrap;gap:.1rem .9rem;color:var(--dim);font-size:.8em;line-height:1.7;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 .gl b{color:var(--fg);font-family:var(--han);font-weight:normal;font-size:1.3em}
 :root[data-han=haeseo]{--han:noneo-haeseo,"Noto Serif KR","Batang",serif}
-:root[data-han=yeseo]{--han:noneo-moeli,noneo-yeseo,noneo-haeseo,"Noto Serif KR","Batang",serif}
+:root[data-han=yeseo]{--han:noneo-moeli,noneo-haeseo,"Noto Serif KR","Batang",serif}
 :root[data-han=haeseo] .src,:root[data-han=yeseo] .src{font-size:1.4em}
 :root[data-han=haeseo] rt,:root[data-han=yeseo] rt{font-size:.42em}
 .nums.kw a{padding:0 .7rem}
@@ -51,6 +51,10 @@ rt{font-size:.48em;color:var(--dim);font-family:"Pretendard","Malgun Gothic",san
 .fn[aria-expanded=true]{background:var(--acc);color:var(--bg)}
 .notes{margin:.8rem 0;padding:.6rem 1rem .6rem 2.2rem;background:var(--soft);border-radius:8px;font-size:.86em;line-height:1.7}
 .notes li{display:none}.notes li.on{display:list-item}.notes:not(:has(.on)){display:none}
+.people article{padding:.75rem 0}
+.who{font-size:.85em;color:var(--dim);margin-top:.6em}
+.who summary{color:var(--acc);width:fit-content}
+body:not(.s-tr) .who{display:none}
 .com{margin-top:.9rem;font-size:.9em;color:var(--dim);line-height:1.75}
 .lab{color:var(--acc);font-size:.85em;margin-right:.3em}
 body:not(.s-src) .src,body:not(.s-rd) .rd,body:not(.s-tr) .tr,body:not(.s-gl) .gl,body:not(.s-com) .com{display:none}
@@ -70,8 +74,13 @@ footer{max-width:44rem;margin:auto;padding:1.5rem 1rem 5rem;border-top:1px solid
 <nav id="toc" aria-label="차례"><!--NAV--></nav>
 <!--BODY-->
 </main>
-<footer>번역과 해설은 AI로 쓴 초고이며, 해설의 역사 이야기는 출전을 하나하나 확인하지 않았다.<br>
-글: <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a> · 원문 입력과 표점: <a href="https://zh.wikisource.org/">중문 위키문헌</a> · 해서체: 數位發展部 <a href="https://www.cns11643.gov.tw">CNS11643 全字庫</a> · 예서체: 中華民國教育部 <a href="https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/eduli.pdf">教育部隸書</a>(CC BY-ND 3.0 TW), 없는 글자는 青柳衡山·SIMO <a href="https://github.com/redjade/noneo/tree/main/assets/fonts">青柳隷書しも</a><br>
+<footer>『논어』 번역·해설 © redjade · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a><br>
+AI와 함께 번역하고 고쳤다. <a href="https://github.com/redjade/noneo/blob/main/개정기록.md">대조한 자료와 검토 범위</a><br>
+중문 위키문헌 기여자들의 입력·표점 자료를 바탕으로 경문을 나누고 일부 글자와 구두점을 고쳤다.
+<details><summary>위키문헌 출처와 문서별 판 번호</summary>각 링크는 사용한 판으로 이어진다. 기여자는 해당 문서의 역사에서 확인할 수 있다. <!--WIKI--></details>
+글꼴에는 별도 조건이 적용된다.<br>
+해서 · 數位發展部，<a href="https://www.cns11643.gov.tw">CNS11643中文標準交換碼全字庫網站</a> · <a href="https://www.cns11643.gov.tw/pageView.jsp?ID=59">政府資料開放授權條款 第1版</a> · 웹용 발췌 및 변환<br>
+예서 · 中華民國教育部 <a href="https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/eduli.pdf">教育部隸書 3.00</a> · <a href="https://creativecommons.org/licenses/by-nd/3.0/tw/">CC BY-ND 3.0 TW</a> · 원본 그대로 수록<br>
 <a href="https://github.com/redjade/noneo">원고와 라이선스 전체 보기</a></footer>
 <a class="top" href="#toc" aria-label="차례로">↑</a>
 <script>

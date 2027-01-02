@@ -2,7 +2,7 @@
 
 uv run --no-project --with fonttools --with brotli scripts/check_fonts.py
 """
-import collections, html, pathlib, re, sys
+import base64, collections, html, pathlib, re, sys
 from fontTools.ttLib import TTFont
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -19,10 +19,16 @@ def load(path):
     f = TTFont(ROOT / path); cm = f.getBestCmap()
     void = {chr(u) for u, g in cm.items() if f["glyf"][g].numberOfContours == 0}
     return {chr(u) for u in cm} - void, void
-moe, aoyagi, haeseo = map(load, ("docs/fonts/MoeLI-3.0.ttf", "assets/fonts/yeseo.woff2", "assets/fonts/haeseo.woff2"))
+moe_file = "docs/fonts/MoeLI-3.0.ttf"
+kai_file = "assets/fonts/haeseo.woff2"
+for path in (moe_file, kai_file):
+    if base64.b64encode((ROOT / path).read_bytes()).decode() not in page:
+        sys.exit(f"내장 글꼴이 파일과 다름 {path}")
+if page.count("@font-face") != 2:
+    sys.exit("배포하는 글꼴 수를 확인하세요.")
+moe, haeseo = map(load, (moe_file, kai_file))
 bad = 0
-for name, stack, alt in (("예서", {"교육부": moe, "아오야기": aoyagi, "해서체": haeseo}, V),
-                         ("예서(파일 하나만)", {"아오야기": aoyagi, "해서체": haeseo}, {}),
+for name, stack, alt in (("예서", {"교육부": moe, "해서체": haeseo}, V),
                          ("해서", {"해서체": haeseo}, {})):
     where, void = collections.defaultdict(set), set()
     for c in every:
